@@ -335,3 +335,32 @@ headroom wrap claude              # Claude Code를 Headroom 경유로 실행
 | ecc-* 명령어, planner·code-reviewer·build-error-resolver 에이전트 | github.com/affaan-m/everything-claude-code | MIT |
 
 다른 프로젝트에서도 쓰려면 `.claude/skills/<이름>/` 폴더를 `~/.claude/skills/`로 복사한다.
+
+---
+
+## K-스킬 (한국 서비스 연결, 134개)
+
+출처: [NomaDamas/k-skill](https://github.com/NomaDamas/k-skill) (MIT, 커밋 `c41a117`, 2026-11-16 기준). `.claude/skills/`에 그대로 복사했다. 라이선스는 `.claude/skills/K-SKILL-LICENSE.txt`.
+
+평소 말로 요청하면 된다. 예시:
+
+| 하고 싶은 일 | 이렇게 말하면 | 쓰이는 스킬 |
+|---|---|---|
+| 맛집·주변 장소 | "역삼역 회식 장소 찾아줘" | `bccard-eatpl-search`, `kakao-map` |
+| 길찾기·교통 | "강남에서 판교 대중교통" | `korean-transit-route`, `seoul-subway-arrival`, `railway-timetable` |
+| 쇼핑·가격 비교 | "에어팟 최저가", "다이소 재고" | `danawa-price-search`, `coupang-product-search`, `daiso-product-search` |
+| 중고거래 | "당근에서 아이패드 찾아줘" | `daangn-used-goods-search`, `bunjang-search` |
+| 법령·판례 | "근로기준법 제60조 찾아줘" | `korean-law-search` |
+| 거래처 실사 | "이 사업자번호 문제 없나" | `biz-health-check`, `nts-business-registration`, `national-pension-workplace` |
+| 공시·주식·통계 | "삼성전자 공시", "기준금리 추이" | `k-dart`, `korean-stock-search`, `bok-ecos-stats`, `kosis-stats` |
+| 날씨·공휴일 | "내일 서울 날씨", "내년 공휴일" | `korea-weather`, `korean-holiday-calendar` |
+| 뉴스 | "오늘 반도체 뉴스" | `naver-news-search`, `hankookilbo-news` |
+| 한글 문서 | "이 HWP 읽어줘" | `hwp`, `rhwp-edit` |
+| 한국어 글 다듬기 | "맞춤법 봐줘", "1000자로 맞춰줘" | `korean-spell-check`, `korean-humanizer`, `korean-character-count` |
+
+**처음 한 번:** `/k-skill-setup`으로 필요한 API 키·환경변수를 확인한다. 대부분은 `k-skill-proxy` 경유라 키 없이 동작한다. `k-dart`(API_K_DART) 같은 일부만 개인 키가 필요하다.
+
+**주의:**
+- 클라우드 세션은 네트워크 정책에 따라 일부 사이트가 막힐 수 있다. 막히면 내 PC(INSTALL-ON-MY-PC.md)에서 쓴다.
+- "돌쇠에서는 … 후속 액션까지"라는 문구는 다른 에이전트용이다. 여기서는 조회만 하고, 예약·결제·전송은 사용자 확인 후에만 한다.
+- 안 쓰는 스킬이 많으면 `/k-skill-cleaner`로 정리 후보를 받는다.
