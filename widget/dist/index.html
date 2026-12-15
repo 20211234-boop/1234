@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E8EDF4">
+<title>오늘 위젯</title>
+<style>
+:root {
+  --bg: #E8EDF4;
+  --ink: #1B2430;
+  --sub: #566274;
+  --line: rgba(27, 36, 48, .12);
+  --card-tasks: #FFF4D6;
+  --card-news: #E6F0FF;
+  --card-usage: #EFEBFF;
+  --src-gmail: #E39A0B;
+  --src-drive: #1F9D6B;
+  --src-chat: #7B5CE0;
+  --up: #E5383B;
+  --down: #2563EB;
+  --flat: #6B7280;
+  --ok: #1F8F6B;
+  --warn: #D9730D;
+  --danger: #D92D20;
+  --font: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+}
+main { max-width: 430px; margin: 0 auto; display: grid; gap: 12px; }
+.card { border-radius: 22px; padding: 18px 18px 16px; }
+.card.tasks { background: var(--card-tasks); }
+.card.news { background: var(--card-news); }
+.card.usage { background: var(--card-usage); }
+h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.big { font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.big .unit { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--sub); margin-left: 4px; }
+.remain .big { font-size: 56px; }
+
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #1B2430; outline-offset: 2px; border-radius: 8px; }
+
+/* 할 일 */
+.list { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; border: 0; background: none; text-align: left; cursor: pointer; }
+.task + .task, li + li > .task { border-top: 1px solid var(--line); }
+.dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--flat); }
+.src-gmail .dot { background: var(--src-gmail); }
+.src-drive .dot { background: var(--src-drive); }
+.src-chat .dot { background: var(--src-chat); }
+.box { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--ink); display: grid; place-items: center; background: #fff; }
+.task[aria-checked="true"] .box { background: var(--ink); }
+.task[aria-checked="true"] .box::after { content: ""; width: 10px; height: 5px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translateY(-1px) rotate(-45deg); }
+.task[aria-checked="true"] .title { color: var(--sub); text-decoration: line-through; }
+.title { flex: 1; font-size: 16px; font-weight: 600; }
+.notice { margin: 10px 0 0; font-size: 14px; color: var(--sub); }
+.empty { margin: 4px 0 2px; font-size: 16px; font-weight: 600; color: var(--sub); }
+
+/* 뉴스 */
+.tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+.tab { flex: 1; min-height: 44px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .65); font-weight: 600; font-size: 15px; color: var(--sub); cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+.news-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 10px 2px; color: inherit; text-decoration: none; }
+li + li > .news-item { border-top: 1px solid var(--line); }
+.headline { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.meta { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--sub); }
+.change { flex: none; font-size: 24px; }
+.change.up, .up .change { color: var(--up); }
+.change.down { color: var(--down); }
+.change.flat { color: var(--flat); }
+.error { margin: 8px 0 0; font-size: 15px; font-weight: 600; }
+.retry { margin-top: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
+
+/* 사용량 */
+.usage .big { font-size: 64px; color: var(--ok); }
+.usage.warn .big, .usage.warn .fill { color: var(--warn); }
+.usage.danger .big, .usage.danger .fill { color: var(--danger); }
+.usage.ok .fill { color: var(--ok); }
+.bar { height: 14px; border-radius: 7px; background: rgba(27, 36, 48, .1); overflow: hidden; margin: 12px 0 10px; }
+.fill { height: 100%; width: 0; border-radius: 7px; background: currentColor; transition: width .4s ease; }
+.usage .limit { margin: 0; font-size: 15px; font-weight: 600; }
+.usage .reset { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
+
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="card tasks" aria-labelledby="h-tasks">
+    <div class="head remain">
+      <h2 id="h-tasks">오늘 할 일</h2>
+      <div class="big" aria-live="polite"><span id="remain">0</span><span class="unit">개 남음</span></div>
+    </div>
+    <div id="tasks-body"></div>
+  </section>
+
+  <section class="card news" aria-labelledby="h-news">
+    <div class="head"><h2 id="h-news">주요 뉴스</h2></div>
+    <div class="tabs" role="tablist" aria-label="뉴스 분야" id="tabs"></div>
+    <div id="news-body" role="tabpanel"></div>
+  </section>
+
+  <section class="card usage ok" id="usage" aria-labelledby="h-usage">
+    <div class="head"><h2 id="h-usage">클로드 사용량</h2></div>
+    <div class="big"><span id="usage-pct">0</span><span class="unit">%</span></div>
+    <div class="bar" role="progressbar" aria-labelledby="h-usage" aria-valuemin="0" aria-valuemax="100" id="usage-bar"><div class="fill" id="usage-fill"></div></div>
+    <p class="limit" id="usage-limit"></p>
+    <p class="reset" id="usage-reset"></p>
+  </section>
+</main>
+
+<script>
+function usageLevel(pct) {
+  if (pct >= 90) return "danger";
+  if (pct >= 70) return "warn";
+  return "ok";
+}
+
+function parseUsageInput(raw, prev) {
+  const s = String(raw).trim();
+  if (s === "") return prev;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0) return prev;
+  return Math.min(n, 100);
+}
+
+function changeClass(change) {
+  if (change > 0) return "up";
+  if (change < 0) return "down";
+  return "flat";
+}
+
+const seoulDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
+function isToday(iso, now) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  return seoulDay.format(d) === seoulDay.format(now);
+}
+
+function remaining(tasks, checked) {
+  return tasks.filter((t) => !checked.has(t.id)).length;
+}
+</script>
+
+<script>
+const SOURCE_LABEL = { gmail: "Gmail", drive: "드라이브", chat: "구글챗" };
+const TABS = [
+  { key: "hr", label: "인사·노무" },
+  { key: "deal", label: "할인·생활" },
+  { key: "stock", label: "주식" },
+];
+
+const state = {
+  tab: "hr",
+  tasks: [
+    { id: "t1", title: "근로계약서 회신 확인", source: "gmail", url: "#" },
+    { id: "t2", title: "주간 보고서 초안 검토", source: "drive", url: "#" },
+    { id: "t3", title: "교대 근무표 수정 요청 답변", source: "chat", url: "#" },
+  ],
+  checked: new Set(["t2"]),
+  notices: [],
+  news: {
+    hr: [
+      { title: "샘플 헤드라인 1: 인사·노무 분야", url: "#", source: "샘플" },
+      { title: "샘플 헤드라인 2: 인사·노무 분야", url: "#", source: "샘플" },
+    ],
+    deal: [
+      { title: "샘플 헤드라인 1: 할인·생활 분야", url: "#", source: "샘플" },
+      { title: "샘플 헤드라인 2: 할인·생활 분야", url: "#", source: "샘플" },
+    ],
+    stock: [
+      { title: "샘플 종목 A", url: "#", source: "샘플", change: 1.84 },
+      { title: "샘플 종목 B", url: "#", source: "샘플", change: -0.92 },
+    ],
+  },
+  newsError: {},
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+function renderTasks(tasks, checked, notices) {
+  $("remain").textContent = remaining(tasks, checked);
+  const body = $("tasks-body");
+  body.replaceChildren();
+  if (tasks.length === 0) {
+    body.append(el("p", "empty", "오늘 할 일 없음"));
+  } else {
+    const ul = el("ul", "list");
+    for (const t of tasks) {
+      const li = el("li");
+      const b = el("button", "task src-" + t.source);
+      b.type = "button";
+      b.setAttribute("role", "checkbox");
+      b.setAttribute("aria-checked", String(checked.has(t.id)));
+      b.setAttribute("aria-label", `${t.title} (${SOURCE_LABEL[t.source] || t.source})`);
+      b.dataset.id = t.id;
+      b.append(el("span", "box"), el("span", "title", t.title), el("span", "dot"));
+      b.addEventListener("click", () => toggleTask(t.id));
+      li.append(b);
+      ul.append(li);
+    }
+    body.append(ul);
+  }
+  for (const n of notices) body.append(el("p", "notice", n));
+}
+
+function toggleTask(id) {
+  if (state.checked.has(id)) state.checked.delete(id); else state.checked.add(id);
+  renderTasks(state.tasks, state.checked, state.notices);
+}
+
+function renderNews(tab, items, error) {
+  state.tab = tab;
+  const tabs = $("tabs");
+  tabs.replaceChildren();
+  for (const t of TABS) {
+    const b = el("button", "tab", t.label);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(t.key === tab));
+    b.addEventListener("click", () => renderNews(t.key, state.news[t.key] || [], state.newsError[t.key]));
+    tabs.append(b);
+  }
+  const body = $("news-body");
+  body.replaceChildren();
+  if (error) {
+    body.append(el("p", "error", error));
+    const r = el("button", "retry", "다시 시도");
+    r.type = "button";
+    r.addEventListener("click", () => document.dispatchEvent(new CustomEvent("news-retry", { detail: { tab } })));
+    body.append(r);
+    return;
+  }
+  const ul = el("ul", "list");
+  for (const it of items.slice(0, 2)) {
+    const li = el("li");
+    const a = el("a", "news-item");
+    a.href = it.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    const text = el("span", "headline", it.title);
+    text.append(el("span", "meta", it.source));
+    a.append(text);
+    if (typeof it.change === "number") {
+      const sign = it.change > 0 ? "+" : "";
+      a.append(el("span", "big change " + changeClass(it.change), `${sign}${it.change.toFixed(2)}%`));
+    }
+    li.append(a);
+    ul.append(li);
+  }
+  body.append(ul);
+}
+
+function renderUsage(pct, limitText, resetText) {
+  const card = $("usage");
+  card.className = "card usage " + usageLevel(pct);
+  $("usage-pct").textContent = Number.isInteger(pct) ? pct : pct.toFixed(1);
+  $("usage-fill").style.width = Math.min(pct, 100) + "%";
+  $("usage-bar").setAttribute("aria-valuenow", String(pct));
+  $("usage-limit").textContent = limitText;
+  $("usage-reset").textContent = resetText;
+}
+
+renderTasks(state.tasks, state.checked, state.notices);
+renderNews(state.tab, state.news[state.tab], null);
+renderUsage(74, "5시간 한도 기준", "초기화 오후 6:00");
+</script>
+</body>
+</html>
