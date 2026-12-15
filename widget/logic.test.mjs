@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usageLevel, parseUsageInput, changeClass, isToday, remaining } from "./logic.mjs";
+import {
+  usageLevel, parseUsageInput, changeClass, isToday, remaining,
+  safeUrl, seoulToday, normalizeThreads, normalizeFiles, validateExtracted, validateNews,
+} from "./logic.mjs";
 
 test("usageLevel: 70 미만은 ok", () => {
   assert.equal(usageLevel(69.9), "ok");
@@ -40,4 +43,83 @@ test("isToday: 서울 기준 날짜 비교", () => {
 test("remaining: 체크 안 된 개수", () => {
   assert.equal(remaining([{ id: "a" }, { id: "b" }], new Set(["a"])), 1);
   assert.equal(remaining([], new Set()), 0);
+});
+
+test("safeUrl: https만 허용", () => {
+  assert.equal(safeUrl("https://a.com/x"), "https://a.com/x");
+  assert.equal(safeUrl("http://a.com"), "");
+  assert.equal(safeUrl("javascript:alert(1)"), "");
+  assert.equal(safeUrl(""), "");
+  assert.equal(safeUrl(42), "");
+});
+
+test("seoulToday: 서울 기준 yyyy-mm-dd", () => {
+  assert.equal(seoulToday(new Date("2026-12-14T16:00:00Z")), "2026-12-15");
+});
+
+test("normalizeThreads: 스레드를 후보로 변환", () => {
+  const out = normalizeThreads({
+    threads: [{ id: "t1", subject: "견적 회신 요청", snippet: "내일까지 부탁", viewUrl: "https://mail.google.com/x", messages: [{ date: "2026-12-15T01:00:00Z" }] }],
+  });
+  assert.deepEqual(out, [{
+    id: "gmail:t1", source: "gmail", title: "견적 회신 요청", text: "견적 회신 요청 내일까지 부탁",
+    url: "https://mail.google.com/x", date: "2026-12-15T01:00:00Z",
+  }]);
+});
+test("normalizeThreads: 비었거나 모양이 달라도 빈 배열", () => {
+  assert.deepEqual(normalizeThreads({}), []);
+  assert.deepEqual(normalizeThreads(null), []);
+  assert.deepEqual(normalizeThreads("text"), []);
+});
+
+test("normalizeFiles: 파일을 후보로 변환(title 없으면 name)", () => {
+  const out = normalizeFiles({ files: [{ id: "f1", name: "주간보고", viewUrl: "https://docs.google.com/d/f1", modifiedTime: "2026-12-15T02:00:00Z" }] });
+  assert.deepEqual(out, [{
+    id: "drive:f1", source: "drive", title: "주간보고", text: "주간보고",
+    url: "https://docs.google.com/d/f1", date: "2026-12-15T02:00:00Z",
+  }]);
+  assert.deepEqual(normalizeFiles(undefined), []);
+});
+
+test("validateExtracted: 후보에 없는 id·중복 제거, 출처와 https 링크는 후보에서 가져옴", () => {
+  const cands = [
+    { id: "gmail:t1", source: "gmail", url: "https://m/1" },
+    { id: "drive:f1", source: "drive", url: "http://bad" },
+  ];
+  const raw = [
+    { id: "gmail:t1", title: " 견적 회신 " },
+    { id: "x", title: "없는 id" },
+    { id: "drive:f1", title: "주간보고 검토" },
+    { id: "gmail:t1", title: "중복" },
+    { id: "drive:f1" },
+  ];
+  assert.deepEqual(validateExtracted(raw, cands), [
+    { id: "gmail:t1", title: "견적 회신", source: "gmail", url: "https://m/1" },
+    { id: "drive:f1", title: "주간보고 검토", source: "drive", url: "" },
+  ]);
+  assert.deepEqual(validateExtracted("nope", cands), []);
+});
+test("validateExtracted: 최대 8개", () => {
+  const cands = Array.from({ length: 12 }, (_, i) => ({ id: "gmail:" + i, source: "gmail", url: "" }));
+  const raw = cands.map((c) => ({ id: c.id, title: "일" + c.id }));
+  assert.equal(validateExtracted(raw, cands).length, 8);
+});
+
+test("validateNews: https 링크 있는 기사만 최대 2개", () => {
+  const raw = { items: [
+    { title: "A", url: "https://n.com/1", source: "한겨레" },
+    { title: "B", url: "http://bad", source: "x" },
+    { title: "C", url: "https://n.com/3" },
+    { title: "D", url: "https://n.com/4" },
+  ] };
+  assert.deepEqual(validateNews(raw, "hr"), [
+    { title: "A", url: "https://n.com/1", source: "한겨레" },
+    { title: "C", url: "https://n.com/3", source: "" },
+  ]);
+});
+test("validateNews: 등락률은 주식 탭에서만, 숫자 문자열도 변환", () => {
+  const raw = [{ title: "코스피", url: "https://n.com/s", change: "1.5" }];
+  assert.equal(validateNews(raw, "stock")[0].change, 1.5);
+  assert.equal("change" in validateNews(raw, "hr")[0], false);
+  assert.equal("change" in validateNews([{ title: "x", url: "https://n.com/s", change: "abc" }], "stock")[0], false);
 });

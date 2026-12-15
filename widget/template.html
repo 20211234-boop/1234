@@ -91,6 +91,20 @@ li + li > .news-item { border-top: 1px solid var(--line); }
 .usage .limit { margin: 0; font-size: 15px; font-weight: 600; }
 .usage .reset { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
 
+.edit { min-height: 44px; min-width: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .7); font-weight: 600; font-size: 15px; cursor: pointer; }
+.loading { margin: 6px 0; font-size: 15px; color: var(--sub); }
+
+dialog { width: min(92vw, 380px); border: 0; border-radius: 22px; padding: 20px; background: #fff; color: var(--ink); }
+dialog::backdrop { background: rgba(27, 36, 48, .45); }
+dialog form { display: grid; gap: 12px; }
+dialog label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--sub); }
+dialog input { min-height: 48px; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; font: inherit; font-size: 17px; color: var(--ink); }
+.hint { margin: 0; min-height: 1.4em; font-size: 14px; font-weight: 600; color: var(--danger); }
+.row { display: flex; gap: 8px; justify-content: flex-end; }
+.row button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; font-weight: 700; cursor: pointer; }
+.ghost { background: rgba(27, 36, 48, .08); }
+.solid { background: var(--ink); color: #fff; }
+
 @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
 </style>
 </head>
@@ -111,13 +125,27 @@ li + li > .news-item { border-top: 1px solid var(--line); }
   </section>
 
   <section class="card usage ok" id="usage" aria-labelledby="h-usage">
-    <div class="head"><h2 id="h-usage">클로드 사용량</h2></div>
+    <div class="head"><h2 id="h-usage">클로드 사용량</h2><button class="edit" id="usage-edit" type="button">수정</button></div>
     <div class="big"><span id="usage-pct">0</span><span class="unit">%</span></div>
     <div class="bar" role="progressbar" aria-labelledby="h-usage" aria-valuemin="0" aria-valuemax="100" id="usage-bar"><div class="fill" id="usage-fill"></div></div>
     <p class="limit" id="usage-limit"></p>
     <p class="reset" id="usage-reset"></p>
   </section>
 </main>
+
+<dialog id="usage-dialog" aria-labelledby="h-dialog">
+  <form id="usage-form" method="dialog">
+    <h2 id="h-dialog">사용량 수정</h2>
+    <label>사용량 (%)<input id="in-pct" inputmode="decimal" autocomplete="off"></label>
+    <label>제한량<input id="in-limit" maxlength="40" autocomplete="off" placeholder="예: 5시간 한도 기준"></label>
+    <label>초기화 시각<input id="in-reset" maxlength="40" autocomplete="off" placeholder="예: 오늘 오후 6:00"></label>
+    <p class="hint" id="in-msg" role="alert"></p>
+    <div class="row">
+      <button type="button" class="ghost" id="in-cancel">취소</button>
+      <button type="submit" class="solid">저장</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- LOGIC -->
 
@@ -128,31 +156,25 @@ const TABS = [
   { key: "deal", label: "할인·생활" },
   { key: "stock", label: "주식" },
 ];
+const TOPIC = {
+  hr: "인사·노무 (근로기준법, 최저임금, 노동부 정책, 채용·인사 제도 등)",
+  deal: "할인·생활 (소비자 할인, 생활비 절약, 공공요금, 지원금 등)",
+  stock: "한국 증시 (코스피·코스닥 지수나 주요 종목의 오늘 흐름)",
+};
+const CHAT_NOTICE = "구글챗은 연결되어 있지 않아 제외했어요.";
 
 const state = {
   tab: "hr",
-  tasks: [
-    { id: "t1", title: "근로계약서 회신 확인", source: "gmail", url: "#" },
-    { id: "t2", title: "주간 보고서 초안 검토", source: "drive", url: "#" },
-    { id: "t3", title: "교대 근무표 수정 요청 답변", source: "chat", url: "#" },
-  ],
-  checked: new Set(["t2"]),
+  tasks: [],
+  checked: new Set(),
   notices: [],
-  news: {
-    hr: [
-      { title: "샘플 헤드라인 1: 인사·노무 분야", url: "#", source: "샘플" },
-      { title: "샘플 헤드라인 2: 인사·노무 분야", url: "#", source: "샘플" },
-    ],
-    deal: [
-      { title: "샘플 헤드라인 1: 할인·생활 분야", url: "#", source: "샘플" },
-      { title: "샘플 헤드라인 2: 할인·생활 분야", url: "#", source: "샘플" },
-    ],
-    stock: [
-      { title: "샘플 종목 A", url: "#", source: "샘플", change: 1.84 },
-      { title: "샘플 종목 B", url: "#", source: "샘플", change: -0.92 },
-    ],
-  },
+  taskStatus: { loading: true, error: null },
+  news: {},
   newsError: {},
+  newsLoading: {},
+  usage: { pct: 0, limitText: "제한량을 입력하세요", resetText: "수정을 눌러 초기화 시각을 입력하세요" },
+  saveNotice: "",
+  loadedAt: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -162,12 +184,80 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
+const claudeUse = (name) =>
+  window.claude && typeof window.claude.use === "function"
+    ? Promise.resolve(window.claude.use(name)).catch(() => null)
+    : Promise.resolve(null);
+const withTimeout = (p, ms) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), ms))]);
 
-function renderTasks(tasks, checked, notices) {
-  $("remain").textContent = remaining(tasks, checked);
+function whyError(e, name) {
+  const c = e && e.code;
+  if (c === "needs_reauth") return `${name} 연결을 다시 해 주세요. claude.ai 설정의 커넥터에서 할 수 있어요.`;
+  if (c === "server_not_connected") return `${name}이(가) 연결되어 있지 않아요. claude.ai 설정의 커넥터에서 연결해 주세요.`;
+  if (c === "approval_required" || c === "consent_required" || c === "not_in_manifest" || c === "blocked_by_policy") return `${name} 사용을 허용해 주세요.`;
+  if (c === "rate_limited") return "요청이 많아요. 잠시 뒤에 다시 시도해 주세요.";
+  if (c === "not_granted" || c === "capability_disabled" || c === "capability_removed" || c === "held_export") return "Claude 앱이나 claude.ai에서 열면 불러올 수 있어요.";
+  return `${name}을(를) 불러오지 못했어요.`;
+}
+
+/* ---------- 저장 (개인 영역) ---------- */
+let store = null;
+const checkedRef = () => store.db.doc(`data/users/${store.id}/checked-${seoulToday(new Date())}`);
+const usageRef = () => store.db.doc(`data/users/${store.id}/usage`);
+let writeChain = Promise.resolve();
+function save(makeRef, data) {
+  if (!store) return;
+  writeChain = writeChain
+    .then(() => makeRef().set(data))
+    .then(() => setSaveNotice(""), () => setSaveNotice("저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요."));
+}
+function setSaveNotice(msg) {
+  state.saveNotice = msg;
+  renderTasks(state.tasks, state.checked, state.notices, state.taskStatus);
+}
+async function initStore() {
+  try {
+    const [db, user] = await Promise.all([claudeUse("db"), claudeUse("user")]);
+    if (!db || !user) return null;
+    return { db, id: await user.id() };
+  } catch (e) {
+    return null;
+  }
+}
+async function loadSaved() {
+  if (!store) {
+    state.saveNotice = "저장 기능을 쓸 수 없어 체크와 사용량이 유지되지 않아요.";
+    return;
+  }
+  const [c, u] = await Promise.allSettled([withTimeout(checkedRef().get(), 10000), withTimeout(usageRef().get(), 10000)]);
+  state.checked = new Set(c.status === "fulfilled" && c.value.exists ? c.value.data().ids || [] : []);
+  if (u.status === "fulfilled" && u.value.exists) {
+    const d = u.value.data();
+    state.usage = {
+      pct: parseUsageInput(String(d.pct), 0),
+      limitText: String(d.limitText || state.usage.limitText),
+      resetText: String(d.resetText || state.usage.resetText),
+    };
+  }
+  state.saveNotice = c.status === "rejected" || u.status === "rejected" ? "저장된 값을 불러오지 못했어요." : "";
+}
+
+/* ---------- 오늘 할 일 ---------- */
+function renderTasks(tasks, checked, notices, status) {
+  status = status || { loading: false, error: null };
   const body = $("tasks-body");
   body.replaceChildren();
-  if (tasks.length === 0) {
+  $("remain").textContent = status.loading || status.error ? "–" : remaining(tasks, checked);
+  if (status.loading) {
+    body.append(el("p", "loading", "불러오는 중…"));
+  } else if (status.error) {
+    body.append(el("p", "error", status.error));
+    const r = el("button", "retry", "다시 시도");
+    r.type = "button";
+    r.addEventListener("click", loadTasks);
+    body.append(r);
+  } else if (tasks.length === 0) {
     body.append(el("p", "empty", "오늘 할 일 없음"));
   } else {
     const ul = el("ul", "list");
@@ -186,12 +276,67 @@ function renderTasks(tasks, checked, notices) {
     }
     body.append(ul);
   }
-  for (const n of notices) body.append(el("p", "notice", n));
+  for (const n of [...notices, state.saveNotice].filter(Boolean)) body.append(el("p", "notice", n));
 }
 
 function toggleTask(id) {
   if (state.checked.has(id)) state.checked.delete(id); else state.checked.add(id);
-  renderTasks(state.tasks, state.checked, state.notices);
+  renderTasks(state.tasks, state.checked, state.notices, state.taskStatus);
+  save(checkedRef, { ids: [...state.checked] });
+}
+
+async function loadTasks() {
+  state.taskStatus = { loading: true, error: null };
+  renderTasks(state.tasks, state.checked, state.notices, state.taskStatus);
+  const notices = [CHAT_NOTICE];
+  try {
+    const [mcp, sample] = await Promise.all([claudeUse("mcp"), claudeUse("sample")]);
+    if (!mcp || !sample) throw { code: "not_granted" };
+    const now = new Date();
+    const day = seoulToday(now);
+    const [g, d] = await Promise.allSettled([
+      mcp.callTool("Gmail", "search_threads", { query: "in:inbox newer_than:1d", pageSize: 30, view: "THREAD_VIEW_SUMMARY" }),
+      mcp.callTool("Google Drive", "search_files", {
+        query: `modifiedTime > '${day}T00:00:00+09:00' and trashed = false`,
+        orderBy: "modifiedTime desc", pageSize: 20, excludeContentSnippets: true,
+      }),
+    ]);
+    let cands = [];
+    if (g.status === "fulfilled") cands.push(...normalizeThreads(g.value.payload)); else notices.push(whyError(g.reason, "Gmail"));
+    if (d.status === "fulfilled") cands.push(...normalizeFiles(d.value.payload)); else notices.push(whyError(d.reason, "구글 드라이브"));
+    if (g.status === "rejected" && d.status === "rejected") throw g.reason;
+    // 날짜를 읽을 수 없는 항목은 조회 조건(최근 하루)을 믿고 남긴다.
+    cands = cands.filter((c) => Number.isNaN(new Date(c.date).getTime()) || isToday(c.date, now)).slice(0, 40);
+    let tasks = [];
+    if (cands.length) {
+      const prompt =
+        `오늘(${day}) 안에 처리해야 할 일만 골라 주세요. 아래는 오늘 받은 메일 제목과 오늘 수정된 드라이브 파일입니다.\n` +
+        `- 답장·확인·검토·제출처럼 사람이 직접 해야 하는 일만 고릅니다. 광고, 자동 알림, 단순 참고는 제외합니다.\n` +
+        `- 후보에 있는 id만 사용합니다.\n- title은 한국어 한 줄(30자 이내)로 무엇을 하면 되는지 적습니다.\n` +
+        `- 최대 8개. JSON 배열만 답합니다: [{"id":"...","title":"..."}]\n` +
+        `후보: ${JSON.stringify(cands.map((c) => ({ id: c.id, source: c.source, text: c.text.slice(0, 200) })))}`;
+      tasks = validateExtracted(await sample.json(prompt, { modelTier: "quick" }), cands);
+    }
+    state.tasks = tasks;
+    state.notices = notices;
+    state.taskStatus = { loading: false, error: null };
+  } catch (e) {
+    state.notices = notices;
+    state.taskStatus = { loading: false, error: whyError(e, "할 일") };
+  }
+  state.loadedAt = Date.now();
+  renderTasks(state.tasks, state.checked, state.notices, state.taskStatus);
+}
+
+/* ---------- 뉴스 ---------- */
+function selectTab(key) {
+  state.tab = key;
+  if (state.news[key] || state.newsError[key]) {
+    renderNews(key, state.news[key], state.newsError[key]);
+  } else {
+    renderNews(key, null, null);
+    loadNews(key);
+  }
 }
 
 function renderNews(tab, items, error) {
@@ -203,7 +348,7 @@ function renderNews(tab, items, error) {
     b.type = "button";
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(t.key === tab));
-    b.addEventListener("click", () => renderNews(t.key, state.news[t.key] || [], state.newsError[t.key]));
+    b.addEventListener("click", () => selectTab(t.key));
     tabs.append(b);
   }
   const body = $("news-body");
@@ -212,8 +357,12 @@ function renderNews(tab, items, error) {
     body.append(el("p", "error", error));
     const r = el("button", "retry", "다시 시도");
     r.type = "button";
-    r.addEventListener("click", () => document.dispatchEvent(new CustomEvent("news-retry", { detail: { tab } })));
+    r.addEventListener("click", () => loadNews(tab));
     body.append(r);
+    return;
+  }
+  if (items == null) {
+    body.append(el("p", "loading", "불러오는 중…"));
     return;
   }
   const ul = el("ul", "list");
@@ -224,7 +373,7 @@ function renderNews(tab, items, error) {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     const text = el("span", "headline", it.title);
-    text.append(el("span", "meta", it.source));
+    if (it.source) text.append(el("span", "meta", it.source));
     a.append(text);
     if (typeof it.change === "number") {
       const sign = it.change > 0 ? "+" : "";
@@ -236,6 +385,37 @@ function renderNews(tab, items, error) {
   body.append(ul);
 }
 
+async function loadNews(tab) {
+  if (state.newsLoading[tab]) return;
+  state.newsLoading[tab] = true;
+  delete state.newsError[tab];
+  if (state.tab === tab) renderNews(tab, null, null);
+  try {
+    const sample = await claudeUse("sample");
+    if (!sample) throw { code: "not_granted" };
+    const lim = typeof sample.limits === "function" ? await sample.limits() : null;
+    if (lim && lim.webSearch === false) throw { code: "no_search" };
+    const day = seoulToday(new Date());
+    const extra = tab === "stock" ? ` change에는 오늘 등락률(%)을 숫자로(하락은 음수) 넣습니다.` : "";
+    const prompt =
+      `오늘(${day}) 한국의 "${TOPIC[tab]}" 분야 주요 뉴스를 웹에서 찾아 정확히 2건만 골라 주세요.\n` +
+      `- url은 기사 원문의 https 주소여야 합니다. 검색 결과나 목록 페이지 주소는 안 됩니다.\n` +
+      `- title은 한국어 헤드라인, source는 언론사 이름입니다.${extra}\n` +
+      `JSON만 답합니다: {"items":[{"title":"...","url":"https://...","source":"...","change":0}]}`;
+    const items = validateNews(await sample.json(prompt, { webSearch: true, modelTier: "quick" }), tab);
+    if (items.length === 0) throw { code: "empty" };
+    state.news[tab] = items;
+  } catch (e) {
+    state.newsError[tab] =
+      e && e.code === "no_search" ? "이 화면에서는 뉴스 검색을 쓸 수 없어요."
+      : e && e.code === "empty" ? "기사를 찾지 못했어요. 다시 시도해 주세요."
+      : whyError(e, "뉴스");
+  }
+  state.newsLoading[tab] = false;
+  if (state.tab === tab) renderNews(tab, state.news[tab], state.newsError[tab]);
+}
+
+/* ---------- 사용량 ---------- */
 function renderUsage(pct, limitText, resetText) {
   const card = $("usage");
   card.className = "card usage " + usageLevel(pct);
@@ -246,9 +426,53 @@ function renderUsage(pct, limitText, resetText) {
   $("usage-reset").textContent = resetText;
 }
 
-renderTasks(state.tasks, state.checked, state.notices);
-renderNews(state.tab, state.news[state.tab], null);
-renderUsage(74, "5시간 한도 기준", "초기화 오후 6:00");
+$("usage-edit").addEventListener("click", () => {
+  $("in-pct").value = String(state.usage.pct);
+  $("in-limit").value = state.usage.limitText;
+  $("in-reset").value = state.usage.resetText;
+  $("in-msg").textContent = "";
+  $("usage-dialog").showModal();
+});
+$("in-cancel").addEventListener("click", () => $("usage-dialog").close());
+$("usage-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const raw = $("in-pct").value.trim();
+  const n = Number(raw);
+  if (raw === "" || !Number.isFinite(n) || n < 0) {
+    $("in-msg").textContent = "0 이상의 숫자를 입력해 주세요. 100을 넘으면 100으로 저장돼요.";
+    return;
+  }
+  state.usage = {
+    pct: parseUsageInput(raw, state.usage.pct),
+    limitText: $("in-limit").value.trim() || state.usage.limitText,
+    resetText: $("in-reset").value.trim() || state.usage.resetText,
+  };
+  renderUsage(state.usage.pct, state.usage.limitText, state.usage.resetText);
+  save(usageRef, state.usage);
+  $("usage-dialog").close();
+});
+
+/* ---------- 시작과 새로고침 ---------- */
+async function loadAll() {
+  loadNews(state.tab);
+  await loadTasks();
+}
+async function start() {
+  renderTasks(state.tasks, state.checked, state.notices, state.taskStatus);
+  renderNews(state.tab, null, null);
+  renderUsage(state.usage.pct, state.usage.limitText, state.usage.resetText);
+  store = await initStore();
+  await loadSaved();
+  renderUsage(state.usage.pct, state.usage.limitText, state.usage.resetText);
+  await loadAll();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.loadedAt && Date.now() - state.loadedAt > 15 * 60 * 1000) {
+    state.news = {};
+    loadSaved().then(() => { renderUsage(state.usage.pct, state.usage.limitText, state.usage.resetText); return loadAll(); });
+  }
+});
+start();
 </script>
 </body>
 </html>

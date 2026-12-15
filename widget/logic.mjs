@@ -29,3 +29,84 @@ export function isToday(iso, now) {
 export function remaining(tasks, checked) {
   return tasks.filter((t) => !checked.has(t.id)).length;
 }
+
+export function safeUrl(u) {
+  return typeof u === "string" && u.startsWith("https://") ? u : "";
+}
+
+export function seoulToday(now) {
+  return seoulDay.format(now);
+}
+
+function listOf(payload, key) {
+  if (Array.isArray(payload)) return payload;
+  return payload && Array.isArray(payload[key]) ? payload[key] : [];
+}
+
+export function normalizeThreads(payload) {
+  return listOf(payload, "threads")
+    .filter((t) => t && t.id != null)
+    .map((t) => {
+      const msgs = Array.isArray(t.messages) ? t.messages : [];
+      const subject = t.subject || msgs[0]?.subject || "";
+      const snippet = t.snippet || msgs[0]?.snippet || "";
+      return {
+        id: "gmail:" + t.id,
+        source: "gmail",
+        title: subject || snippet,
+        text: [subject, snippet].filter(Boolean).join(" "),
+        url: safeUrl(t.viewUrl),
+        date: t.date || msgs[msgs.length - 1]?.date || "",
+      };
+    });
+}
+
+export function normalizeFiles(payload) {
+  return listOf(payload, "files")
+    .filter((f) => f && f.id != null)
+    .map((f) => {
+      const title = f.title || f.name || "";
+      return {
+        id: "drive:" + f.id,
+        source: "drive",
+        title,
+        text: title,
+        url: safeUrl(f.viewUrl || f.webViewLink || f.url),
+        date: f.modifiedTime || f.modifiedDate || "",
+      };
+    });
+}
+
+export function validateExtracted(raw, candidates, max = 8) {
+  if (!Array.isArray(raw)) return [];
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const seen = new Set();
+  const out = [];
+  for (const r of raw) {
+    if (out.length >= max) break;
+    const c = r && byId.get(r.id);
+    const title = String((r && r.title) || "").trim().slice(0, 60);
+    if (!c || !title || seen.has(c.id)) continue;
+    seen.add(c.id);
+    out.push({ id: c.id, title, source: c.source, url: safeUrl(c.url) });
+  }
+  return out;
+}
+
+export function validateNews(raw, tab) {
+  const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.items) ? raw.items : [];
+  const out = [];
+  for (const r of list) {
+    if (out.length >= 2) break;
+    const title = String((r && r.title) || "").trim();
+    const url = safeUrl(r && r.url);
+    if (!title || !url) continue;
+    const item = { title, url, source: String(r.source || "").trim() };
+    if (tab === "stock" && r.change !== "" && r.change != null) {
+      const n = Number(r.change);
+      if (Number.isFinite(n)) item.change = n;
+    }
+    out.push(item);
+  }
+  return out;
+}
