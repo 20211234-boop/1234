@@ -77,8 +77,10 @@ export function normalizeFiles(payload) {
     });
 }
 
+// 배열이 아니거나, 값이 있는데 하나도 유효하지 않으면 쓸 수 없는 답이라 null.
+// 정직한 빈 배열만 [] (오늘 할 일 없음).
 export function validateExtracted(raw, candidates, max = 8) {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) return null;
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const seen = new Set();
   const out = [];
@@ -90,7 +92,16 @@ export function validateExtracted(raw, candidates, max = 8) {
     seen.add(c.id);
     out.push({ id: c.id, title, source: c.source, url: safeUrl(c.url) });
   }
-  return out;
+  return raw.length > 0 && out.length === 0 ? null : out;
+}
+
+function parseChange(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
+  if (typeof v !== "string") return undefined;
+  const s = v.replace(/[%\s,+]/g, "");
+  if (s === "") return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export function validateNews(raw, tab) {
@@ -102,10 +113,8 @@ export function validateNews(raw, tab) {
     const url = safeUrl(r && r.url);
     if (!title || !url) continue;
     const item = { title, url, source: String(r.source || "").trim() };
-    if (tab === "stock" && r.change !== "" && r.change != null) {
-      const n = Number(r.change);
-      if (Number.isFinite(n)) item.change = n;
-    }
+    const n = tab === "stock" ? parseChange(r.change) : undefined;
+    if (n !== undefined) item.change = n;
     out.push(item);
   }
   return out;

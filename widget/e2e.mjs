@@ -11,6 +11,11 @@ const page_url = "file://" + join(dirname(fileURLToPath(import.meta.url)), "dist
 function installMock(cfg) {
   const now = new Date().toISOString();
   const mem = {};
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+  if (cfg.seedChecked) mem["data/users/u1/checked-" + today] = { ids: cfg.seedChecked };
+  if (cfg.seedUsage) mem["data/users/u1/usage"] = cfg.seedUsage;
+  if (cfg.timeoutMs) window.__widgetTimeoutMs = cfg.timeoutMs;
+  window.__calls = { gmail: 0, drive: 0 };
   window.__sets = [];
   const resolve = (v) => {
     if (v && v.error) { const e = new Error("x"); e.code = v.error; throw e; }
@@ -22,7 +27,7 @@ function installMock(cfg) {
       if (cfg.noClaude) return null;
       if (name === "mcp") {
         return {
-          callTool: async (server) => resolve(fill(server === "Gmail" ? cfg.gmail : cfg.drive)),
+          callTool: async (server) => { window.__calls[server === "Gmail" ? "gmail" : "drive"]++; return resolve(fill(server === "Gmail" ? cfg.gmail : cfg.drive)); },
         };
       }
       if (name === "sample") {
@@ -34,6 +39,9 @@ function installMock(cfg) {
               const key = prompt.includes("증시") ? "stock" : prompt.includes("할인") ? "deal" : "hr";
               return { items: cfg.news[key] };
             }
+            if (cfg.hangTasks) return new Promise(() => {});
+            if (cfg.extractEmpty) return [];
+            if (cfg.badShape) return cfg.badShape === "ids" ? [{ id: "zzz", title: "가짜" }] : { tasks: [] };
             const m = prompt.match(/후보: (\[.*\])/s);
             return JSON.parse(m[1]).map((c) => ({ id: c.id, title: "할 일 " + c.id }));
           },
@@ -42,7 +50,11 @@ function installMock(cfg) {
       if (name === "db") {
         return {
           doc: (path) => ({
-            get: async () => ({ exists: path in mem, data: () => mem[path] }),
+            get: async () => {
+              if (cfg.dbDelay) await new Promise((r) => setTimeout(r, cfg.dbDelay));
+              if (cfg.dbGetFail && path.includes(cfg.dbGetFail)) throw new Error("db");
+              return { exists: path in mem, data: () => mem[path], metadata: { fromCache: false } };
+            },
             set: async (d) => { mem[path] = d; window.__sets.push([path, d]); },
           }),
         };
@@ -170,6 +182,74 @@ const browser = await chromium.launch();
   const { page, errors } = await open(browser, { noClaude: true });
   check("claude 없음: 오류 문구, 스크립트 오류 없음", (await text(page, "#tasks-body")).includes("claude.ai") && errors.length === 0, errors.join("|"));
   await page.close();
+}
+
+{ // 검토 지적 1: 저장값을 못 읽었으면 덮어쓰지 않는다
+  const { page } = await open(browser, { ...base, dbGetFail: "checked", seedChecked: ["gmail:a", "gmail:b"] });
+  await page.locator(".task").first().click();
+  const sets = await page.evaluate(() => window.__sets);
+  check("저장된 체크를 못 읽었으면 덮어쓰지 않는다", !sets.some(([p]) => p.includes("checked-")), JSON.stringify(sets));
+  check("저장 못 한다는 안내를 보여준다", (await text(page, "#tasks-body")).includes("저장"));
+  await page.close();
+  const u = await open(browser, { ...base, dbGetFail: "usage", seedUsage: { pct: 55, limitText: "원래 한도", resetText: "원래 시각" } });
+  await u.page.click("#usage-edit");
+  await u.page.fill("#in-pct", "10");
+  await u.page.click("#usage-form button[type=submit]");
+  const us = await u.page.evaluate(() => window.__sets);
+  check("저장된 사용량을 못 읽었으면 덮어쓰지 않는다", !us.some(([p]) => p.endsWith("/usage")), JSON.stringify(us));
+  await u.page.close();
+}
+
+{ // 저장된 값 복원
+  const { page } = await open(browser, { ...base, seedChecked: ["gmail:a"], seedUsage: { pct: 82, limitText: "5시간 한도", resetText: "오후 6시" } });
+  check("저장된 체크가 복원되고 남은 2", (await page.locator(".task").first().getAttribute("aria-checked")) === "true" && (await text(page, "#remain")) === "2");
+  check("저장된 사용량이 복원되고 주황", (await text(page, "#usage-pct")) === "82" && (await page.getAttribute("#usage", "class")).includes("warn"));
+  await page.close();
+}
+
+{ // 검토 지적 2: 저장값을 읽는 동안 수정 버튼 비활성
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(installMock, { ...base, dbDelay: 800 });
+  await page.goto(page_url);
+  check("저장값을 읽는 동안 수정 버튼은 비활성", await page.locator("#usage-edit").isDisabled());
+  await page.waitForFunction(() => !document.querySelector("#tasks-body .loading"));
+  check("읽기가 끝나면 수정 버튼 활성", !(await page.locator("#usage-edit").isDisabled()));
+  await page.close();
+}
+
+{ // 검토 지적 3: 쓸 수 없는 추출 답은 '할 일 없음'이 아니라 오류
+  for (const mode of ["shape", "ids"]) {
+    const { page } = await open(browser, { ...base, badShape: mode });
+    const t = await text(page, "#tasks-body");
+    check("추출 답이 쓸 수 없으면(" + mode + ") 오류와 다시 시도", !t.includes("오늘 할 일 없음") && (await page.locator("#tasks-body .retry").count()) === 1, t);
+    await page.close();
+  }
+  const { page } = await open(browser, { ...base, extractEmpty: true });
+  check("정직한 빈 답은 '오늘 할 일 없음'", (await text(page, "#tasks-body")).includes("오늘 할 일 없음"));
+  await page.close();
+}
+
+{ // 검토 지적 4: 문자열·null 등락률
+  const { page } = await open(browser, { ...base, news: { ...base.news, stock: [{ ...art(5), change: "+1.2%" }, { ...art(6), change: null }] } });
+  await page.getByRole("button", { name: "주식", exact: true }).click();
+  await page.waitForSelector(".news-item");
+  check("'+1.2%'는 +1.20% 상승, null은 표시하지 않음", (await page.locator(".change").count()) === 1 && (await text(page, ".change")) === "+1.20%");
+  await page.close();
+}
+
+{ // 검토 지적 7: 응답이 멈추면 시간 초과, 중복 불러오기 방지
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(installMock, { ...base, hangTasks: true, timeoutMs: 300 });
+  await page.goto(page_url);
+  const ended = await page.waitForFunction(() => document.querySelector("#tasks-body .retry"), null, { timeout: 4000 }).then(() => true, () => false);
+  check("Claude 응답이 멈추면 시간 초과 후 다시 시도", ended);
+  await page.close();
+  const { page: p2 } = await open(browser, base);
+  const before = await p2.evaluate(() => window.__calls.gmail);
+  await p2.evaluate(() => Promise.all([loadTasks(), loadTasks()]));
+  const after = await p2.evaluate(() => window.__calls.gmail);
+  check("동시에 두 번 불러와도 호출은 한 번", after - before === 1, String(after - before));
+  await p2.close();
 }
 
 await browser.close();

@@ -97,7 +97,13 @@ test("validateExtracted: 후보에 없는 id·중복 제거, 출처와 https 링
     { id: "gmail:t1", title: "견적 회신", source: "gmail", url: "https://m/1" },
     { id: "drive:f1", title: "주간보고 검토", source: "drive", url: "" },
   ]);
-  assert.deepEqual(validateExtracted("nope", cands), []);
+  assert.equal(validateExtracted("nope", cands), null); // 배열이 아니면 쓸 수 없는 답
+});
+test("validateExtracted: 정직한 빈 배열은 []", () => {
+  assert.deepEqual(validateExtracted([], [{ id: "gmail:t1", source: "gmail", url: "" }]), []);
+});
+test("validateExtracted: 값이 있는데 하나도 유효하지 않으면 null", () => {
+  assert.equal(validateExtracted([{ id: "가짜", title: "가짜 일" }], [{ id: "gmail:t1", source: "gmail", url: "" }]), null);
 });
 test("validateExtracted: 최대 8개", () => {
   const cands = Array.from({ length: 12 }, (_, i) => ({ id: "gmail:" + i, source: "gmail", url: "" }));
@@ -122,4 +128,12 @@ test("validateNews: 등락률은 주식 탭에서만, 숫자 문자열도 변환
   assert.equal(validateNews(raw, "stock")[0].change, 1.5);
   assert.equal("change" in validateNews(raw, "hr")[0], false);
   assert.equal("change" in validateNews([{ title: "x", url: "https://n.com/s", change: "abc" }], "stock")[0], false);
+});
+
+test("validateNews: '+1.2%' 같은 문자열 등락률도 숫자로", () => {
+  assert.equal(validateNews([{ title: "a", url: "https://n.com/a", change: "+1.2%" }], "stock")[0].change, 1.2);
+  assert.equal(validateNews([{ title: "a", url: "https://n.com/a", change: "-0.5 %" }], "stock")[0].change, -0.5);
+});
+test("validateNews: change가 null이면 등락률 없음(0으로 만들지 않음)", () => {
+  assert.equal("change" in validateNews([{ title: "a", url: "https://n.com/a", change: null }], "stock")[0], false);
 });
