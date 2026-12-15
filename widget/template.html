@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#E8EDF4">
 <title>오늘 위젯</title>
+<meta name="claude:search" content="휴대폰 홈 화면에 두고 보는 하루 요약 카드 세 장입니다. Gmail과 구글 드라이브에서 뽑은 오늘 할 일을 체크하고, 인사·노무와 할인·생활과 주식 뉴스 헤드라인을 읽고, 클로드 사용량을 퍼센트로 확인합니다. 밝은 색 카드에 큰 숫자를 쓴 위젯 형태의 대시보드입니다.">
 <style>
 :root {
   --bg: #E8EDF4;
@@ -23,13 +24,14 @@
   --ok: #1F8F6B;
   --warn: #D9730D;
   --danger: #D92D20;
+  color-scheme: light;
   --font: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgba(27, 36, 48, .08); }
 body {
   margin: 0;
-  padding: max(14px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
@@ -41,13 +43,15 @@ main { max-width: 430px; margin: 0 auto; display: grid; gap: 12px; }
 .card.tasks { background: var(--card-tasks); }
 .card.news { background: var(--card-news); }
 .card.usage { background: var(--card-usage); }
-h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .big { font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
 .big .unit { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--sub); margin-left: 4px; }
 .remain .big { font-size: 56px; }
 
-button { font: inherit; color: inherit; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+a { touch-action: manipulation; }
 :focus-visible { outline: 3px solid #1B2430; outline-offset: 2px; border-radius: 8px; }
 
 /* 할 일 */
@@ -62,17 +66,17 @@ button { font: inherit; color: inherit; }
 .task[aria-checked="true"] .box { background: var(--ink); }
 .task[aria-checked="true"] .box::after { content: ""; width: 10px; height: 5px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translateY(-1px) rotate(-45deg); }
 .task[aria-checked="true"] .title { color: var(--sub); text-decoration: line-through; }
-.title { flex: 1; font-size: 16px; font-weight: 600; }
+.title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; }
 .notice { margin: 10px 0 0; font-size: 14px; color: var(--sub); }
 .empty { margin: 4px 0 2px; font-size: 16px; font-weight: 600; color: var(--sub); }
 
 /* 뉴스 */
 .tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
 .tab { flex: 1; min-height: 44px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .65); font-weight: 600; font-size: 15px; color: var(--sub); cursor: pointer; }
-.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+.tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .news-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 10px 2px; color: inherit; text-decoration: none; }
 li + li > .news-item { border-top: 1px solid var(--line); }
-.headline { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.headline { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .meta { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--sub); }
 .change { flex: none; font-size: 24px; }
 .change.up, .up .change { color: var(--up); }
@@ -87,14 +91,14 @@ li + li > .news-item { border-top: 1px solid var(--line); }
 .usage.danger .big, .usage.danger .fill { color: var(--danger); }
 .usage.ok .fill { color: var(--ok); }
 .bar { height: 14px; border-radius: 7px; background: rgba(27, 36, 48, .1); overflow: hidden; margin: 12px 0 10px; }
-.fill { height: 100%; width: 0; border-radius: 7px; background: currentColor; transition: width .4s ease; }
+.fill { height: 100%; width: 0; border-radius: 7px; background: currentColor; }
 .usage .limit { margin: 0; font-size: 15px; font-weight: 600; }
 .usage .reset { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
 
 .edit { min-height: 44px; min-width: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .7); font-weight: 600; font-size: 15px; cursor: pointer; }
 .loading { margin: 6px 0; font-size: 15px; color: var(--sub); }
 
-dialog { width: min(92vw, 380px); border: 0; border-radius: 22px; padding: 20px; background: #fff; color: var(--ink); }
+dialog { overscroll-behavior: contain; width: min(92vw, 380px); border: 0; border-radius: 22px; padding: 20px; background: #fff; color: var(--ink); }
 dialog::backdrop { background: rgba(27, 36, 48, .45); }
 dialog form { display: grid; gap: 12px; }
 dialog label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--sub); }
@@ -105,11 +109,20 @@ dialog input { min-height: 48px; padding: 0 12px; border: 2px solid var(--line);
 .ghost { background: rgba(27, 36, 48, .08); }
 .solid { background: var(--ink); color: #fff; }
 
-@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+@media (hover: hover) {
+  .task:hover .title { text-decoration: underline; }
+  .tab:hover { background: #fff; color: var(--ink); }
+  .tab[aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
+  .edit:hover { background: #fff; }
+  .retry:hover, .solid:hover { background: #000; }
+  .ghost:hover { background: rgba(27, 36, 48, .16); }
+  .news-item:hover .headline { text-decoration: underline; }
+}
 </style>
 </head>
 <body>
 <main>
+  <h1 class="sr-only">오늘 위젯</h1>
   <section class="card tasks" aria-labelledby="h-tasks">
     <div class="head remain">
       <h2 id="h-tasks">오늘 할 일</h2>
@@ -120,8 +133,8 @@ dialog input { min-height: 48px; padding: 0 12px; border: 2px solid var(--line);
 
   <section class="card news" aria-labelledby="h-news">
     <div class="head"><h2 id="h-news">주요 뉴스</h2></div>
-    <div class="tabs" role="tablist" aria-label="뉴스 분야" id="tabs"></div>
-    <div id="news-body" role="tabpanel"></div>
+    <div class="tabs" role="group" aria-label="뉴스 분야" id="tabs"></div>
+    <div id="news-body" aria-live="polite"></div>
   </section>
 
   <section class="card usage ok" id="usage" aria-labelledby="h-usage">
@@ -136,9 +149,9 @@ dialog input { min-height: 48px; padding: 0 12px; border: 2px solid var(--line);
 <dialog id="usage-dialog" aria-labelledby="h-dialog">
   <form id="usage-form" method="dialog">
     <h2 id="h-dialog">사용량 수정</h2>
-    <label>사용량 (%)<input id="in-pct" inputmode="decimal" autocomplete="off"></label>
-    <label>제한량<input id="in-limit" maxlength="40" autocomplete="off" placeholder="예: 5시간 한도 기준"></label>
-    <label>초기화 시각<input id="in-reset" maxlength="40" autocomplete="off" placeholder="예: 오늘 오후 6:00"></label>
+    <label>사용량 (%)<input id="in-pct" name="usage-pct" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
+    <label>제한량<input id="in-limit" name="usage-limit" maxlength="40" autocomplete="off" placeholder="예: 5시간 한도 기준…"></label>
+    <label>초기화 시각<input id="in-reset" name="usage-reset" maxlength="40" autocomplete="off" placeholder="예: 오늘 오후 6:00…"></label>
     <p class="hint" id="in-msg" role="alert"></p>
     <div class="row">
       <button type="button" class="ghost" id="in-cancel">취소</button>
@@ -346,8 +359,7 @@ function renderNews(tab, items, error) {
   for (const t of TABS) {
     const b = el("button", "tab", t.label);
     b.type = "button";
-    b.setAttribute("role", "tab");
-    b.setAttribute("aria-selected", String(t.key === tab));
+    b.setAttribute("aria-pressed", String(t.key === tab));
     b.addEventListener("click", () => selectTab(t.key));
     tabs.append(b);
   }

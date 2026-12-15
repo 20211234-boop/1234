@@ -113,14 +113,14 @@ const browser = await chromium.launch();
 
 { // Review Focus 3: 주식 색 (상승 빨강/하락 파랑/0 회색)
   const { page } = await open(browser, base);
-  await page.getByRole("tab", { name: "주식" }).click();
+  await page.getByRole("button", { name: "주식", exact: true }).click();
   await page.waitForSelector(".change");
   const colors = await page.evaluate(() => [...document.querySelectorAll(".change")].map((e) => [e.className, getComputedStyle(e).color]));
   check("상승은 빨강(up)", colors[0][0].includes("up") && colors[0][1] === "rgb(229, 56, 59)", JSON.stringify(colors));
   check("하락은 파랑(down)", colors[1][0].includes("down") && colors[1][1] === "rgb(37, 99, 235)", JSON.stringify(colors));
   await page.close();
   const z = await open(browser, { ...base, news: { ...base.news, stock: [{ ...art(7), change: 0 }, { ...art(8), change: -0.1 }] } });
-  await z.page.getByRole("tab", { name: "주식" }).click();
+  await z.page.getByRole("button", { name: "주식", exact: true }).click();
   await z.page.waitForSelector(".change");
   const flat = await z.page.evaluate(() => [...document.querySelectorAll(".change")].map((e) => [e.className, getComputedStyle(e).color]));
   check("등락률 0은 회색(flat)", flat[0][0].includes("flat") && flat[0][1] === "rgb(107, 114, 128)", JSON.stringify(flat));
