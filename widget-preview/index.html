@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클로드 홈 화면 위젯 미리보기</title>
+<meta name="claude:search" content="클로드 안드로이드 홈 화면 위젯 3종을 폰 화면 모양으로 미리 보는 페이지입니다. 유튜브 구독자 목표 달성률과 주간 업로드 체크리스트, AI 뉴스 헤드라인, 코스피·나스닥·원달러 환율 위젯을 눌러 볼 수 있습니다. 표시되는 숫자는 모두 샘플 값입니다. 어두운 바탕화면 위에 밝은 카드 위젯이 놓인 모바일 홈 화면 목업입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a dark phone wallpaper holds three light tonal widgets stacked like a real home screen; notes sit beside it on wide screens. */
+:root{
+  --wall:#14202a;
+  --wall-2:#1d3140;
+  --card:#eef2f5;
+  --ink:#0f1a22;
+  --ink-soft:#52626f;
+  --line:#d3dce3;
+  --accent:#17806d;
+  --up:#d6383a;
+  --down:#2c68d6;
+  --font:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:#0c141b;color:#e6edf2;font-family:var(--font);line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{text-wrap:balance}
+.page{max-width:980px;margin:0 auto;padding:32px 16px 56px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:48px;align-items:start}
+.intro{padding-top:24px;display:flex;flex-direction:column;gap:20px;max-width:46ch}
+.intro h1{font-size:clamp(1.7rem,3vw,2.2rem);line-height:1.25;font-weight:700}
+.intro p{color:#a9b8c4;font-size:.98rem}
+.notice{border-left:3px solid #e0b84a;padding:10px 14px;background:#1b2630;font-size:.9rem;color:#d9e0e6}
+.steps{list-style:none;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:26px 1fr;gap:10px;font-size:.92rem;color:#c3cfd8}
+.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:#26394a;color:#cfe3f1;display:grid;place-items:center;font-size:.78rem;font-weight:600}
+.steps b{color:#fff;font-weight:600}
+
+.phone{width:380px;max-width:100%;border-radius:40px;padding:14px;background:#05090d;box-shadow:0 0 0 2px #2a3947}
+.screen{border-radius:28px;background:linear-gradient(170deg,var(--wall-2),var(--wall) 55%);padding:18px 14px 20px;display:flex;flex-direction:column;gap:12px;min-height:700px}
+.status{display:flex;justify-content:space-between;font-size:.78rem;color:#cfdbe4;padding:0 6px 4px;font-variant-numeric:tabular-nums}
+.clock{padding:6px 6px 10px;font-size:3rem;font-weight:500;line-height:1;color:#f1f6fa;font-variant-numeric:tabular-nums}
+.clock small{display:block;margin-top:8px;font-size:.85rem;font-weight:400;color:#a9bccb}
+
+.widget{background:var(--card);color:var(--ink);border-radius:26px;padding:16px 18px}
+.w-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.w-head h2{font-size:.9rem;font-weight:600;color:var(--ink-soft)}
+.tag{font-size:.7rem;padding:2px 8px;border-radius:99px;background:#dde6ec;color:var(--ink-soft)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+
+/* goal widget */
+.goal-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pct{font-size:2.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.goal-top span{font-size:.85rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:99px;background:var(--line);margin:12px 0 14px;overflow:hidden}
+.bar i{display:block;height:100%;width:32.4%;background:var(--accent);border-radius:99px}
+.week-label{display:flex;justify-content:space-between;font-size:.82rem;color:var(--ink-soft);margin-bottom:6px}
+.checks{display:flex;flex-direction:column;gap:6px}
+.check{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 10px;border-radius:14px;background:#e1e8ed;font-size:.92rem;min-height:44px}
+.box{width:22px;height:22px;border-radius:7px;border:2px solid #8ea0ae;display:grid;place-items:center;flex:none;background:#fff}
+.check[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent)}
+.check[aria-pressed="true"] .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.check[aria-pressed="true"] .t{color:var(--ink-soft);text-decoration:line-through}
+
+/* news widget */
+.news{list-style:none;padding:0;display:flex;flex-direction:column}
+.news li+li{border-top:1px solid var(--line)}
+.news button{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:10px 2px;min-height:44px}
+.news .src{font-size:.74rem;color:var(--ink-soft)}
+.news .hl{font-size:.95rem;font-weight:500;line-height:1.4}
+.news .top .src{color:#b4541f;font-weight:600}
+
+/* market widget */
+.mk{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:9px 0;font-variant-numeric:tabular-nums}
+.row+.row{border-top:1px solid var(--line)}
+.row .n{font-weight:600;font-size:.95rem}
+.row .v{text-align:right}
+.row .v b{display:block;font-size:1.1rem;font-weight:600}
+.row .v em{font-style:normal;font-size:.8rem;font-weight:600}
+.up .v b,.up .v em{color:var(--up)}
+.down .v b,.down .v em{color:var(--down)}
+.refresh{font-size:.78rem;padding:6px 12px;border-radius:99px;background:#dde6ec;min-height:32px}
+.refresh:hover{background:#cfdbe3}
+.foot{font-size:.72rem;color:var(--ink-soft);margin-top:6px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#f1f6fa;color:#0f1a22;padding:10px 16px;border-radius:12px;font-size:.88rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);box-shadow:0 8px 24px #0006}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:860px){
+  .page{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:20px}
+  .intro{padding-top:0;max-width:none}
+  .phone{margin:0 auto}
+}
+@media (max-width:420px){
+  .phone{padding:8px;border-radius:30px}
+  .screen{min-height:0}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="intro">
+    <h1>클로드 홈 화면 위젯 3종 미리보기</h1>
+    <p>안드로이드 클로드 앱에서 프롬프트 한 줄로 만드는 위젯이 폰 홈 화면에서 어떻게 보이는지 미리 볼 수 있습니다. 체크박스, 헤드라인, 새로고침을 눌러 보세요.</p>
+    <div class="notice">화면의 구독자 수, 뉴스, 시세는 모두 샘플 값입니다. 실제 위젯은 폰 홈 화면에 추가한 뒤 실시간 데이터가 반영되는지 확인해야 합니다.</div>
+    <ol class="steps">
+      <li><span><b>준비</b> 안드로이드 12 이상, 최신 클로드 앱, Pro·Max·Ultra 요금제</span></li>
+      <li><span><b>요청</b> 클로드 앱 새 대화에서 원하는 위젯을 말로 설명합니다</span></li>
+      <li><span><b>허용</b> 미리보기 카드에서 허용을 누릅니다</span></li>
+      <li><span><b>배치</b> 홈 화면에 추가를 눌러 크기를 맞춥니다</span></li>
+    </ol>
+  </section>
+
+  <div class="phone" aria-label="폰 홈 화면 목업">
+    <div class="screen">
+      <div class="status"><span id="clockSmall">9:41</span><span>LTE 87%</span></div>
+      <div class="clock"><span id="clock">9:41</span><small id="date"></small></div>
+
+      <section class="widget" aria-labelledby="w1">
+        <div class="w-head"><h2 id="w1">지금뭐뜸 구독자 목표</h2><span class="tag">샘플</span></div>
+        <div class="goal-top"><div class="pct">32.4%</div><span>3,240명 / 10,000명</span></div>
+        <div class="bar" role="img" aria-label="목표 10,000명 중 32.4% 달성"><i></i></div>
+        <div class="week-label"><span>이번 주 영상 업로드</span><span id="weekCount">0/3</span></div>
+        <div class="checks" id="checks"></div>
+      </section>
+
+      <section class="widget" aria-labelledby="w2">
+        <div class="w-head"><h2 id="w2">오늘의 AI 뉴스</h2><span class="tag">샘플</span></div>
+        <ul class="news" id="news"></ul>
+      </section>
+
+      <section class="widget" aria-labelledby="w3">
+        <div class="w-head"><h2 id="w3">시세</h2><button class="refresh" id="refresh" type="button">샘플 값 바꾸기</button></div>
+        <div class="mk" id="mk"></div>
+        <p class="foot">오르면 빨강, 내리면 파랑. 참고용이며 투자 판단의 근거가 아닙니다.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+
+  // clock
+  function tick(){
+    var d=new Date(),h=d.getHours(),m=('0'+d.getMinutes()).slice(-2);
+    var t=h+':'+m;
+    $('clock').textContent=t;$('clockSmall').textContent=t;
+    $('date').textContent=d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
+  }
+  tick();setInterval(tick,30000);
+
+  // toast
+  var tt;
+  function toast(msg){
+    var el=$('toast');el.textContent=msg;el.classList.add('on');
+    clearTimeout(tt);tt=setTimeout(function(){el.classList.remove('on')},2400);
+  }
+
+  // checklist
+  var KEY='widget-preview-week';
+  var state=[false,false,false];
+  try{var s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length===3)state=s.map(Boolean)}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  function renderChecks(){
+    var box=$('checks');box.innerHTML='';
+    state.forEach(function(on,i){
+      var b=document.createElement('button');
+      b.type='button';b.className='check';b.setAttribute('aria-pressed',on);
+      b.innerHTML='<span class="box"></span><span class="t">영상 '+(i+1)+'편 업로드</span>';
+      b.addEventListener('click',function(){state[i]=!state[i];save();renderChecks();
+        var n=state.filter(Boolean).length;
+        if(n===3)toast('이번 주 업로드 목표를 달성했습니다');
+      });
+      box.appendChild(b);
+    });
+    $('weekCount').textContent=state.filter(Boolean).length+'/3';
+  }
+  renderChecks();
+
+  // news (placeholder headlines)
+  var news=[
+    {src:'클로드 소식',hl:'클로드 관련 최신 소식 헤드라인 (샘플)',top:true},
+    {src:'AI 뉴스',hl:'오늘의 AI 주요 기사 헤드라인 (샘플)'},
+    {src:'AI 뉴스',hl:'오늘의 AI 주요 기사 헤드라인 (샘플)'}
+  ];
+  var ul=$('news');
+  news.forEach(function(n){
+    var li=document.createElement('li');if(n.top)li.className='top';
+    var b=document.createElement('button');b.type='button';
+    b.innerHTML='<span class="src">'+n.src+'</span><span class="hl">'+n.hl+'</span>';
+    b.addEventListener('click',function(){toast('실제 위젯에서는 이 줄을 누르면 기사 원문으로 이동합니다')});
+    li.appendChild(b);ul.appendChild(li);
+  });
+
+  // market (sample values)
+  var mk=[
+    {n:'코스피',v:2650.12,d:12.4,dec:2},
+    {n:'나스닥',v:17850.33,d:-85.2,dec:2},
+    {n:'원·달러 환율',v:1385.5,d:3.2,dec:1}
+  ];
+  function fmt(x,dec){return x.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})}
+  function renderMk(){
+    var box=$('mk');box.innerHTML='';
+    mk.forEach(function(m){
+      var up=m.d>=0,pct=m.d/(m.v-m.d)*100;
+      var r=document.createElement('div');r.className='row '+(up?'up':'down');
+      r.innerHTML='<span class="n">'+m.n+'</span><span class="v"><b>'+fmt(m.v,m.dec)+'</b><em>'+(up?'▲ ':'▼ ')+fmt(Math.abs(m.d),m.dec)+' ('+(up?'+':'-')+Math.abs(pct).toFixed(2)+'%)</em></span>';
+      box.appendChild(r);
+    });
+  }
+  renderMk();
+  $('refresh').addEventListener('click',function(){
+    mk.forEach(function(m){
+      var step=m.v*0.008*(Math.random()*2-1);
+      m.v=+(m.v+step).toFixed(m.dec);
+      m.d=+step.toFixed(m.dec);
+      if(m.d===0)m.d=0.1;
+    });
+    renderMk();toast('샘플 값을 바꿨습니다. 실제 시세가 아닙니다');
+  });
+})();
+</script>
+</body>
+</html>
