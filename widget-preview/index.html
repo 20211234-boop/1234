@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>클로드 홈 화면 위젯 미리보기</title>
-<meta name="claude:search" content="클로드 안드로이드 홈 화면 위젯 3종을 폰 화면 모양으로 미리 보는 페이지입니다. 유튜브 구독자 목표 달성률과 주간 업로드 체크리스트, AI 뉴스 헤드라인, 코스피·나스닥·원달러 환율 위젯을 눌러 볼 수 있습니다. 표시되는 숫자는 모두 샘플 값입니다. 어두운 바탕화면 위에 밝은 카드 위젯이 놓인 모바일 홈 화면 목업입니다.">
+<meta name="claude:search" content="클로드 안드로이드 홈 화면 위젯을 폰 화면 모양으로 미리 보는 페이지입니다. 메일·드라이브·구글챗을 묶은 오늘의 할 일, 인사·할인·주식 뉴스 탭, 클로드 사용량과 제한량 위젯을 눌러 볼 수 있습니다. 표시되는 내용은 모두 샘플입니다. 어두운 바탕화면 위에 밝은 카드 위젯이 놓인 모바일 홈 화면 목업이며, 폰에 붙여넣을 프롬프트를 복사할 수 있습니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a dark phone wallpaper holds three light tonal widgets stacked like a real home screen; notes sit beside it on wide screens. */
+/* Layout idea: a dark phone wallpaper holds three light tonal widgets stacked like a real home screen; notes and the paste-ready prompt sit beside it on wide screens. */
 :root{
   --wall:#14202a;
   --wall-2:#1d3140;
@@ -18,6 +18,7 @@
   --ink-soft:#52626f;
   --line:#d3dce3;
   --accent:#17806d;
+  --warn:#c98a0b;
   --up:#d6383a;
   --down:#2c68d6;
   --font:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
@@ -28,14 +29,18 @@ html,body{min-height:100%}
 body{background:#0c141b;color:#e6edf2;font-family:var(--font);line-height:1.55;-webkit-font-smoothing:antialiased}
 h1,h2,h3{text-wrap:balance}
 .page{max-width:980px;margin:0 auto;padding:32px 16px 56px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:48px;align-items:start}
-.intro{padding-top:24px;display:flex;flex-direction:column;gap:20px;max-width:46ch}
+.intro{padding-top:24px;display:flex;flex-direction:column;gap:20px;max-width:48ch}
 .intro h1{font-size:clamp(1.7rem,3vw,2.2rem);line-height:1.25;font-weight:700}
+.intro h2{font-size:1rem;font-weight:600;color:#fff}
 .intro p{color:#a9b8c4;font-size:.98rem}
 .notice{border-left:3px solid #e0b84a;padding:10px 14px;background:#1b2630;font-size:.9rem;color:#d9e0e6}
-.steps{list-style:none;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
-.steps li{counter-increment:s;display:grid;grid-template-columns:26px 1fr;gap:10px;font-size:.92rem;color:#c3cfd8}
-.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:#26394a;color:#cfe3f1;display:grid;place-items:center;font-size:.78rem;font-weight:600}
-.steps b{color:#fff;font-weight:600}
+.parts{list-style:none;padding:0;display:flex;flex-direction:column;gap:10px}
+.parts li{font-size:.92rem;color:#c3cfd8;padding-left:14px;border-left:2px solid #2f4658}
+.parts b{color:#fff;font-weight:600}
+.promptbox{background:#111c25;border:1px solid #2a3c4b;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.promptbox pre{white-space:pre-wrap;word-break:keep-all;font:inherit;font-size:.88rem;color:#d5e0e8;line-height:1.6}
+.copy{align-self:flex-start;background:#e6edf2;color:#0f1a22;border-radius:99px;padding:8px 16px;font-size:.85rem;font-weight:600;min-height:40px}
+.copy:hover{background:#fff}
 
 .phone{width:380px;max-width:100%;border-radius:40px;padding:14px;background:#05090d;box-shadow:0 0 0 2px #2a3947}
 .screen{border-radius:28px;background:linear-gradient(170deg,var(--wall-2),var(--wall) 55%);padding:18px 14px 20px;display:flex;flex-direction:column;gap:12px;min-height:700px}
@@ -50,43 +55,48 @@ h1,h2,h3{text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid #f2b705;outline-offset:2px}
 
-/* goal widget */
-.goal-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.pct{font-size:2.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
-.goal-top span{font-size:.85rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
-.bar{height:10px;border-radius:99px;background:var(--line);margin:12px 0 14px;overflow:hidden}
-.bar i{display:block;height:100%;width:32.4%;background:var(--accent);border-radius:99px}
-.week-label{display:flex;justify-content:space-between;font-size:.82rem;color:var(--ink-soft);margin-bottom:6px}
+/* todo widget */
+.todo-top{display:flex;align-items:baseline;gap:8px}
+.todo-top .big{font-size:2.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.todo-top span{font-size:.85rem;color:var(--ink-soft)}
+.srcs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.src-chip{font-size:.75rem;padding:3px 10px;border-radius:99px;font-weight:600;font-variant-numeric:tabular-nums}
+.s-mail{background:#fbe3e0;color:#9b2c22}
+.s-drive{background:#dcecd9;color:#2a6a2a}
+.s-chat{background:#d9e8fb;color:#1f4f9a}
 .checks{display:flex;flex-direction:column;gap:6px}
-.check{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 10px;border-radius:14px;background:#e1e8ed;font-size:.92rem;min-height:44px}
+.check{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 10px;border-radius:14px;background:#e1e8ed;font-size:.9rem;min-height:48px}
 .box{width:22px;height:22px;border-radius:7px;border:2px solid #8ea0ae;display:grid;place-items:center;flex:none;background:#fff}
 .check[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent)}
 .check[aria-pressed="true"] .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .check[aria-pressed="true"] .t{color:var(--ink-soft);text-decoration:line-through}
+.check .t{flex:1;line-height:1.35}
+.check .src-chip{flex:none}
 
 /* news widget */
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tab{padding:6px 12px;border-radius:99px;background:#dde6ec;font-size:.8rem;font-weight:500;min-height:34px}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff}
 .news{list-style:none;padding:0;display:flex;flex-direction:column}
 .news li+li{border-top:1px solid var(--line)}
-.news button{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:10px 2px;min-height:44px}
+.news button{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:10px 2px;min-height:48px}
 .news .src{font-size:.74rem;color:var(--ink-soft)}
-.news .hl{font-size:.95rem;font-weight:500;line-height:1.4}
-.news .top .src{color:#b4541f;font-weight:600}
+.news .hl{font-size:.93rem;font-weight:500;line-height:1.4}
 
-/* market widget */
-.mk{display:flex;flex-direction:column}
-.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:9px 0;font-variant-numeric:tabular-nums}
-.row+.row{border-top:1px solid var(--line)}
-.row .n{font-weight:600;font-size:.95rem}
-.row .v{text-align:right}
-.row .v b{display:block;font-size:1.1rem;font-weight:600}
-.row .v em{font-style:normal;font-size:.8rem;font-weight:600}
-.up .v b,.up .v em{color:var(--up)}
-.down .v b,.down .v em{color:var(--down)}
-.refresh{font-size:.78rem;padding:6px 12px;border-radius:99px;background:#dde6ec;min-height:32px}
-.refresh:hover{background:#cfdbe3}
-.foot{font-size:.72rem;color:var(--ink-soft);margin-top:6px}
+/* usage widget */
+.meter{display:flex;flex-direction:column;gap:4px}
+.meter+.meter{margin-top:14px}
+.m-top{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
+.m-top b{font-size:.92rem;font-weight:600}
+.m-top strong{font-size:1.5rem;font-weight:700;line-height:1}
+.track{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.track i.warn{background:var(--warn)}
+.track i.hot{background:var(--up)}
+.m-sub{font-size:.78rem;color:var(--ink-soft)}
+.foot{font-size:.72rem;color:var(--ink-soft);margin-top:12px}
 
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#f1f6fa;color:#0f1a22;padding:10px 16px;border-radius:12px;font-size:.88rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);box-shadow:0 8px 24px #0006}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#f1f6fa;color:#0f1a22;padding:10px 16px;border-radius:12px;font-size:.88rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);box-shadow:0 8px 24px #0006;z-index:5}
 .toast.on{opacity:1;transform:translateX(-50%)}
 
 @media (max-width:860px){
@@ -104,15 +114,23 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 <body>
 <main class="page">
   <section class="intro">
-    <h1>클로드 홈 화면 위젯 3종 미리보기</h1>
-    <p>안드로이드 클로드 앱에서 프롬프트 한 줄로 만드는 위젯이 폰 홈 화면에서 어떻게 보이는지 미리 볼 수 있습니다. 체크박스, 헤드라인, 새로고침을 눌러 보세요.</p>
-    <div class="notice">화면의 구독자 수, 뉴스, 시세는 모두 샘플 값입니다. 실제 위젯은 폰 홈 화면에 추가한 뒤 실시간 데이터가 반영되는지 확인해야 합니다.</div>
-    <ol class="steps">
-      <li><span><b>준비</b> 안드로이드 12 이상, 최신 클로드 앱, Pro·Max·Ultra 요금제</span></li>
-      <li><span><b>요청</b> 클로드 앱 새 대화에서 원하는 위젯을 말로 설명합니다</span></li>
-      <li><span><b>허용</b> 미리보기 카드에서 허용을 누릅니다</span></li>
-      <li><span><b>배치</b> 홈 화면에 추가를 눌러 크기를 맞춥니다</span></li>
-    </ol>
+    <h1>클로드 홈 화면 위젯 미리보기</h1>
+    <p>하루를 시작할 때 한 화면에서 볼 세 가지를 모았습니다. 할 일을 체크하고, 뉴스 탭을 바꿔 보세요.</p>
+    <div class="notice">화면의 할 일, 뉴스, 사용량은 모두 샘플입니다. 메일·드라이브·구글챗과 실제 뉴스를 읽어 오는 것은 폰의 클로드 앱에서 만든 위젯입니다. 이 페이지는 모양만 보여 줍니다.</div>
+    <ul class="parts">
+      <li><b>오늘의 할 일</b> 연결된 메일, 드라이브, 구글챗에서 오늘 처리할 일만 모읍니다. 출처 색으로 구분합니다.</li>
+      <li><b>오늘의 주요 뉴스</b> 인사·노무, 할인·생활, 주식 세 탭으로 나눕니다.</li>
+      <li><b>클로드 사용량</b> 현재 사용량과 제한량을 퍼센트와 초기화 시각으로 보여 줍니다. 앱 위젯이 이 수치를 읽을 수 있는지는 만들어 보고 확인해야 합니다.</li>
+    </ul>
+    <h2>폰의 클로드 앱에 붙여넣을 프롬프트</h2>
+    <div class="promptbox">
+      <pre id="prompt">내 안드로이드 홈 화면에 둘 위젯 만들어줘. 세 구역으로 나눠줘.
+1) 오늘의 할 일: 연결된 Gmail, 구글 드라이브, 구글챗에서 오늘 처리할 일만 뽑아서 출처를 색으로 표시하고, 눌러서 체크할 수 있게.
+2) 오늘의 주요 뉴스: 인사·노무, 할인·생활, 주식 탭으로 나누고 각각 헤드라인 2개씩. 누르면 기사 원문으로 가게.
+3) 클로드 사용량: 지금 사용량과 제한량을 퍼센트와 초기화 시각으로. 많이 쓰면 색이 바뀌게.
+카드는 밝은 색, 숫자는 크게. 주식은 오르면 빨강, 내리면 파랑.</pre>
+      <button class="copy" id="copy" type="button">프롬프트 복사</button>
+    </div>
   </section>
 
   <div class="phone" aria-label="폰 홈 화면 목업">
@@ -121,22 +139,35 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       <div class="clock"><span id="clock">9:41</span><small id="date"></small></div>
 
       <section class="widget" aria-labelledby="w1">
-        <div class="w-head"><h2 id="w1">지금뭐뜸 구독자 목표</h2><span class="tag">샘플</span></div>
-        <div class="goal-top"><div class="pct">32.4%</div><span>3,240명 / 10,000명</span></div>
-        <div class="bar" role="img" aria-label="목표 10,000명 중 32.4% 달성"><i></i></div>
-        <div class="week-label"><span>이번 주 영상 업로드</span><span id="weekCount">0/3</span></div>
+        <div class="w-head"><h2 id="w1">오늘의 할 일</h2><span class="tag">샘플</span></div>
+        <div class="todo-top"><div class="big" id="left">5</div><span id="leftLabel">개 남음</span></div>
+        <div class="srcs">
+          <span class="src-chip s-mail">메일 2</span>
+          <span class="src-chip s-drive">드라이브 1</span>
+          <span class="src-chip s-chat">구글챗 2</span>
+        </div>
         <div class="checks" id="checks"></div>
       </section>
 
       <section class="widget" aria-labelledby="w2">
-        <div class="w-head"><h2 id="w2">오늘의 AI 뉴스</h2><span class="tag">샘플</span></div>
+        <div class="w-head"><h2 id="w2">오늘의 주요 뉴스</h2><span class="tag">샘플</span></div>
+        <div class="tabs" role="tablist" id="tabs"></div>
         <ul class="news" id="news"></ul>
       </section>
 
       <section class="widget" aria-labelledby="w3">
-        <div class="w-head"><h2 id="w3">시세</h2><button class="refresh" id="refresh" type="button">샘플 값 바꾸기</button></div>
-        <div class="mk" id="mk"></div>
-        <p class="foot">오르면 빨강, 내리면 파랑. 참고용이며 투자 판단의 근거가 아닙니다.</p>
+        <div class="w-head"><h2 id="w3">클로드 사용량</h2><span class="tag">샘플</span></div>
+        <div class="meter">
+          <div class="m-top"><b>현재 세션</b><strong>42%</strong></div>
+          <div class="track" role="img" aria-label="현재 세션 한도의 42% 사용"><i style="width:42%"></i></div>
+          <div class="m-sub">초기화까지 3시간 10분</div>
+        </div>
+        <div class="meter">
+          <div class="m-top"><b>주간 한도</b><strong>78%</strong></div>
+          <div class="track" role="img" aria-label="주간 한도의 78% 사용"><i class="warn" style="width:78%"></i></div>
+          <div class="m-sub">초기화까지 2일 6시간</div>
+        </div>
+        <p class="foot">70% 이상은 노랑, 90% 이상은 빨강으로 바뀝니다.</p>
       </section>
     </div>
   </div>
@@ -147,7 +178,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 (function(){
   var $=function(id){return document.getElementById(id)};
 
-  // clock
   function tick(){
     var d=new Date(),h=d.getHours(),m=('0'+d.getMinutes()).slice(-2);
     var t=h+':'+m;
@@ -156,74 +186,75 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   }
   tick();setInterval(tick,30000);
 
-  // toast
   var tt;
   function toast(msg){
     var el=$('toast');el.textContent=msg;el.classList.add('on');
     clearTimeout(tt);tt=setTimeout(function(){el.classList.remove('on')},2400);
   }
 
-  // checklist
-  var KEY='widget-preview-week';
-  var state=[false,false,false];
-  try{var s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length===3)state=s.map(Boolean)}catch(e){}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
-  function renderChecks(){
+  // todo (sample items)
+  var KEY='widget-preview-todo-v2';
+  var items=[
+    {t:'결재 요청 메일 확인 (샘플)',s:'mail',n:'메일'},
+    {t:'회신이 필요한 메일 답장 (샘플)',s:'mail',n:'메일'},
+    {t:'공유받은 문서 검토 (샘플)',s:'drive',n:'드라이브'},
+    {t:'나를 언급한 대화에 답변 (샘플)',s:'chat',n:'구글챗'},
+    {t:'오후 일정 전 확인할 일 (샘플)',s:'chat',n:'구글챗'}
+  ];
+  var done=items.map(function(){return false});
+  try{var s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length===items.length)done=s.map(Boolean)}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}}
+  function renderTodo(){
     var box=$('checks');box.innerHTML='';
-    state.forEach(function(on,i){
+    items.forEach(function(it,i){
       var b=document.createElement('button');
-      b.type='button';b.className='check';b.setAttribute('aria-pressed',on);
-      b.innerHTML='<span class="box"></span><span class="t">영상 '+(i+1)+'편 업로드</span>';
-      b.addEventListener('click',function(){state[i]=!state[i];save();renderChecks();
-        var n=state.filter(Boolean).length;
-        if(n===3)toast('이번 주 업로드 목표를 달성했습니다');
+      b.type='button';b.className='check';b.setAttribute('aria-pressed',done[i]);
+      b.innerHTML='<span class="box"></span><span class="t">'+it.t+'</span><span class="src-chip s-'+it.s+'">'+it.n+'</span>';
+      b.addEventListener('click',function(){
+        done[i]=!done[i];save();renderTodo();
+        if(done.every(Boolean))toast('오늘 할 일을 모두 끝냈습니다');
       });
       box.appendChild(b);
     });
-    $('weekCount').textContent=state.filter(Boolean).length+'/3';
+    var left=done.filter(function(x){return !x}).length;
+    $('left').textContent=left;
+    $('leftLabel').textContent=left===0?'모두 완료':'개 남음';
   }
-  renderChecks();
+  renderTodo();
 
   // news (placeholder headlines)
-  var news=[
-    {src:'클로드 소식',hl:'클로드 관련 최신 소식 헤드라인 (샘플)',top:true},
-    {src:'AI 뉴스',hl:'오늘의 AI 주요 기사 헤드라인 (샘플)'},
-    {src:'AI 뉴스',hl:'오늘의 AI 주요 기사 헤드라인 (샘플)'}
+  var cats=[
+    {k:'hr',n:'인사·노무',items:['인사·노무 주요 기사 헤드라인 (샘플)','인사·노무 주요 기사 헤드라인 (샘플)'],src:'인사·노무'},
+    {k:'deal',n:'할인·생활',items:['할인·생활 정보 헤드라인 (샘플)','할인·생활 정보 헤드라인 (샘플)'],src:'할인·생활'},
+    {k:'stock',n:'주식',items:['주식 시장 주요 헤드라인 (샘플)','주식 시장 주요 헤드라인 (샘플)'],src:'주식'}
   ];
-  var ul=$('news');
-  news.forEach(function(n){
-    var li=document.createElement('li');if(n.top)li.className='top';
-    var b=document.createElement('button');b.type='button';
-    b.innerHTML='<span class="src">'+n.src+'</span><span class="hl">'+n.hl+'</span>';
-    b.addEventListener('click',function(){toast('실제 위젯에서는 이 줄을 누르면 기사 원문으로 이동합니다')});
-    li.appendChild(b);ul.appendChild(li);
-  });
-
-  // market (sample values)
-  var mk=[
-    {n:'코스피',v:2650.12,d:12.4,dec:2},
-    {n:'나스닥',v:17850.33,d:-85.2,dec:2},
-    {n:'원·달러 환율',v:1385.5,d:3.2,dec:1}
-  ];
-  function fmt(x,dec){return x.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})}
-  function renderMk(){
-    var box=$('mk');box.innerHTML='';
-    mk.forEach(function(m){
-      var up=m.d>=0,pct=m.d/(m.v-m.d)*100;
-      var r=document.createElement('div');r.className='row '+(up?'up':'down');
-      r.innerHTML='<span class="n">'+m.n+'</span><span class="v"><b>'+fmt(m.v,m.dec)+'</b><em>'+(up?'▲ ':'▼ ')+fmt(Math.abs(m.d),m.dec)+' ('+(up?'+':'-')+Math.abs(pct).toFixed(2)+'%)</em></span>';
-      box.appendChild(r);
+  var cur=0;
+  function renderNews(){
+    var tabs=$('tabs');tabs.innerHTML='';
+    cats.forEach(function(c,i){
+      var b=document.createElement('button');
+      b.type='button';b.className='tab';b.setAttribute('role','tab');
+      b.setAttribute('aria-selected',i===cur);b.textContent=c.n;
+      b.addEventListener('click',function(){cur=i;renderNews()});
+      tabs.appendChild(b);
+    });
+    var ul=$('news');ul.innerHTML='';
+    cats[cur].items.forEach(function(h){
+      var li=document.createElement('li');
+      var b=document.createElement('button');b.type='button';
+      b.innerHTML='<span class="src">'+cats[cur].src+'</span><span class="hl">'+h+'</span>';
+      b.addEventListener('click',function(){toast('실제 위젯에서는 이 줄을 누르면 기사 원문으로 이동합니다')});
+      li.appendChild(b);ul.appendChild(li);
     });
   }
-  renderMk();
-  $('refresh').addEventListener('click',function(){
-    mk.forEach(function(m){
-      var step=m.v*0.008*(Math.random()*2-1);
-      m.v=+(m.v+step).toFixed(m.dec);
-      m.d=+step.toFixed(m.dec);
-      if(m.d===0)m.d=0.1;
-    });
-    renderMk();toast('샘플 값을 바꿨습니다. 실제 시세가 아닙니다');
+  renderNews();
+
+  // copy prompt
+  $('copy').addEventListener('click',function(){
+    var text=$('prompt').textContent;
+    try{
+      navigator.clipboard.writeText(text).then(function(){toast('프롬프트를 복사했습니다')},function(){toast('복사하지 못했습니다. 글을 직접 선택해 복사해 주세요')});
+    }catch(e){toast('복사하지 못했습니다. 글을 직접 선택해 복사해 주세요')}
   });
 })();
 </script>
